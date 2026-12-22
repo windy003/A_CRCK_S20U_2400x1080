@@ -149,19 +149,10 @@ class MainActivity : AppCompatActivity() {
             enableBluetooth()
         }
 
-        // 设置视频时长保存按钮点击事件
-        binding.btnSavePixels.setOnClickListener {
-            Log.d(TAG, "点击保存视频时长按钮")
-            saveVideoDuration()
-        }
-        
         // 设置自动模式开关
         val isAutoModeEnabled = sharedPreferences.getBoolean(PREF_AUTO_MODE_ENABLED, true)
         binding.switchAutoMode.isChecked = isAutoModeEnabled
         updateAutoModeStatus(isAutoModeEnabled)
-
-        // 初始化视频时长设置
-        loadVideoDuration()
 
         // 设置开关监听器
         setAllModeListeners()
@@ -465,80 +456,6 @@ class MainActivity : AppCompatActivity() {
         updateServiceButton()
     }
     
-    private fun saveVideoDuration() {
-        val minutesText = binding.etMinutes.text.toString()
-        val secondsText = binding.etSeconds.text.toString()
-
-        try {
-            val minutes = if (minutesText.isNotEmpty()) minutesText.toInt() else 0
-            val seconds = if (secondsText.isNotEmpty()) secondsText.toInt() else 0
-
-            if (minutes == 0 && seconds == 0) {
-                Toast.makeText(this, "请输入视频时长", Toast.LENGTH_SHORT).show()
-                return
-            }
-
-            if (seconds >= 60) {
-                Toast.makeText(this, "秒数不能超过59", Toast.LENGTH_SHORT).show()
-                return
-            }
-
-            // 计算总秒数
-            val totalSeconds = minutes * 60 + seconds
-
-            // 计算分块数（总秒数除以5）
-            val blockCount = totalSeconds / 5
-
-            if (blockCount == 0) {
-                Toast.makeText(this, "视频时长太短，至少需要5秒", Toast.LENGTH_SHORT).show()
-                return
-            }
-
-            // 计算每次滑动的像素值（1080除以分块数）
-            val swipePixels = 1080 / blockCount
-
-            // 保存视频时长和计算出的像素值
-            sharedPreferences.edit()
-                .putInt("video_minutes", minutes)
-                .putInt("video_seconds", seconds)
-                .putInt("swipe_pixels", swipePixels)
-                .apply()
-
-            val tiktokPrefs = getSharedPreferences("TikTokRemoteControl", Context.MODE_PRIVATE)
-            tiktokPrefs.edit().putInt("swipe_pixels", swipePixels).apply()
-
-            // 更新说明文字显示计算结果
-            binding.tvCalculatedPixels.text =
-                "视频时长: ${minutes}分${seconds}秒 | 总秒数: ${totalSeconds}秒 | 分块数: ${blockCount} | 每次滑动: ${swipePixels}px"
-
-            Toast.makeText(this, "已保存设置，每次滑动 ${swipePixels}px", Toast.LENGTH_LONG).show()
-            Log.d(TAG, "视频时长已保存: ${minutes}分${seconds}秒，总秒数: ${totalSeconds}秒，分块数: ${blockCount}，滑动像素: ${swipePixels}px")
-        } catch (e: NumberFormatException) {
-            Toast.makeText(this, "请输入有效的数字", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun loadVideoDuration() {
-        val savedMinutes = sharedPreferences.getInt("video_minutes", 0)
-        val savedSeconds = sharedPreferences.getInt("video_seconds", 0)
-        val savedPixels = sharedPreferences.getInt("swipe_pixels", 100)
-
-        if (savedMinutes > 0 || savedSeconds > 0) {
-            binding.etMinutes.setText(savedMinutes.toString())
-            binding.etSeconds.setText(savedSeconds.toString())
-
-            val totalSeconds = savedMinutes * 60 + savedSeconds
-            val blockCount = totalSeconds / 5
-
-            binding.tvCalculatedPixels.text =
-                "视频时长: ${savedMinutes}分${savedSeconds}秒 | 总秒数: ${totalSeconds}秒 | 分块数: ${blockCount} | 每次滑动: ${savedPixels}px"
-        } else {
-            binding.tvCalculatedPixels.text = "说明：输入视频总时长后，系统会自动计算每次滑动的像素值"
-        }
-
-        Log.d(TAG, "加载视频时长: ${savedMinutes}分${savedSeconds}秒，滑动像素: ${savedPixels}px")
-    }
-
     private fun removeAllModeListeners() {
         binding.switchAutoMode.setOnCheckedChangeListener(null)
     }

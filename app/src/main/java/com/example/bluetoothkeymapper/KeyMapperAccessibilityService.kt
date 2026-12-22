@@ -68,6 +68,27 @@ class KeyMapperAccessibilityService : AccessibilityService() {
         private const val DOUYIN_PACKAGE = "com.ss.android.ugc.aweme"
         private const val DOUYIN_LITE_PACKAGE = "com.ss.android.ugc.aweme.lite"
         private const val TOUTIAO_PACKAGE = "com.ss.android.article.news"
+        // QuickPlayer 播放器（A_MP3_MP4_Player_From_Explorer）
+        private const val QUICKPLAYER_PACKAGE = "com.example.quickplayer"
+
+        // 在 QuickPlayer 中交给播放器自己处理的按键：左右方向键快退/快进，
+        // OK/播放暂停键切换播放状态。
+        private val QUICKPLAYER_PASSTHROUGH_KEYS = setOf(
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_CENTER,
+            KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_PLAY,
+            KeyEvent.KEYCODE_MEDIA_PAUSE,
+            KeyEvent.KEYCODE_HEADSETHOOK,
+            KeyEvent.KEYCODE_SPACE,
+            KeyEvent.KEYCODE_BUTTON_A,
+            KeyEvent.KEYCODE_BUTTON_SELECT,
+            KeyEvent.KEYCODE_BUTTON_START,
+            60, 13, 28, 158, 352
+        )
 
         // 系统应用和桌面应用，不应该触发模式切换
         private val SYSTEM_PACKAGES = setOf(
@@ -235,6 +256,12 @@ class KeyMapperAccessibilityService : AccessibilityService() {
                 if (!isYoutubeModeEnabled) switchToMode("youtube")
                 else Log.e(TAG, "已经是YouTube模式，无需切换")
             }
+            QUICKPLAYER_PACKAGE -> {
+                pendingModeReset?.let { modeResetHandler?.removeCallbacks(it) }
+                pendingModeReset = null
+                Log.e(TAG, "匹配到QuickPlayer播放器，左右方向键透传给播放器（快退/快进5秒）")
+                if (isTiktokModeEnabled || isYoutubeModeEnabled) switchToMode("default")
+            }
             else -> {
                 if (SYSTEM_PACKAGES.contains(packageName)) {
                     Log.e(TAG, "系统应用: $packageName，保持当前模式")
@@ -334,7 +361,14 @@ class KeyMapperAccessibilityService : AccessibilityService() {
         }
 
         Log.i(TAG, "当前应用: $currentForegroundApp，TikTok模式: $isTiktokModeEnabled，继续处理按键事件")
-        
+
+        // QuickPlayer 播放器：左右方向键（快退/快进5秒）和播放/暂停键全部透传，
+        // 由播放器自己处理，避免媒体键落回焦点控件（如右下角设置按钮）上误触发点击。
+        if (currentForegroundApp == QUICKPLAYER_PACKAGE && event.keyCode in QUICKPLAYER_PASSTHROUGH_KEYS) {
+            Log.i(TAG, "QuickPlayer播放器 - 按键透传: ${event.keyCode}")
+            return super.onKeyEvent(event)
+        }
+
         // 处理Enter键和其他OK键 - 根据模式进行不同映射
         when (event.keyCode) {
             60,                              // 遥控器Enter键
