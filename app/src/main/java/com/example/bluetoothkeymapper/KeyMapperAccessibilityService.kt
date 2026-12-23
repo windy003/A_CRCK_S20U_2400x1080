@@ -362,6 +362,12 @@ class KeyMapperAccessibilityService : AccessibilityService() {
 
         Log.i(TAG, "当前应用: $currentForegroundApp，TikTok模式: $isTiktokModeEnabled，继续处理按键事件")
 
+        // QuickPlayer 播放器：屏蔽蓝牙遥控器的返回键，避免误退出播放器
+        if (currentForegroundApp == QUICKPLAYER_PACKAGE && event.keyCode == KeyEvent.KEYCODE_BACK) {
+            Log.i(TAG, "QuickPlayer播放器 - 屏蔽返回键: ${event.action}")
+            return true
+        }
+
         // QuickPlayer 播放器：左右方向键（快退/快进5秒）和播放/暂停键全部透传，
         // 由播放器自己处理，避免媒体键落回焦点控件（如右下角设置按钮）上误触发点击。
         if (currentForegroundApp == QUICKPLAYER_PACKAGE && event.keyCode in QUICKPLAYER_PASSTHROUGH_KEYS) {
