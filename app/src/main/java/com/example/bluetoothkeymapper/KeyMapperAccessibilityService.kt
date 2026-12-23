@@ -368,8 +368,30 @@ class KeyMapperAccessibilityService : AccessibilityService() {
             return true
         }
 
-        // QuickPlayer 播放器：左右方向键（快退/快进5秒）和播放/暂停键全部透传，
-        // 由播放器自己处理，避免媒体键落回焦点控件（如右下角设置按钮）上误触发点击。
+        // QuickPlayer 播放器：左右方向键通过媒体会话直接发送快退/快进指令
+        // （MediaSession 会把 MEDIA_REWIND / MEDIA_FAST_FORWARD 映射为播放器的
+        // seekBack() / seekForward()，ExoPlayer 默认步进 5 秒），这样不依赖
+        // 把原始方向键透传给 Activity，后台播放时同样有效。
+        if (currentForegroundApp == QUICKPLAYER_PACKAGE) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        Log.i(TAG, "QuickPlayer播放器 - 快退5秒 (repeatCount=${event.repeatCount})")
+                        sendMediaRewind()
+                    }
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        Log.i(TAG, "QuickPlayer播放器 - 快进5秒 (repeatCount=${event.repeatCount})")
+                        sendMediaFastForward()
+                    }
+                    return true
+                }
+            }
+        }
+
+        // QuickPlayer 播放器：其余按键（OK/播放暂停等）透传给播放器处理。
         if (currentForegroundApp == QUICKPLAYER_PACKAGE && event.keyCode in QUICKPLAYER_PASSTHROUGH_KEYS) {
             Log.i(TAG, "QuickPlayer播放器 - 按键透传: ${event.keyCode}")
             return super.onKeyEvent(event)
@@ -714,6 +736,26 @@ class KeyMapperAccessibilityService : AccessibilityService() {
         }
     }
     
+    private fun sendMediaRewind() {
+        dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_REWIND, "快退")
+    }
+
+    private fun sendMediaFastForward() {
+        dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, "快进")
+    }
+
+    private fun dispatchMediaKey(keyCode: Int, label: String) {
+        try {
+            val downEvent = KeyEvent(KeyEvent.ACTION_DOWN, keyCode)
+            val upEvent = KeyEvent(KeyEvent.ACTION_UP, keyCode)
+            val result1 = audioManager?.dispatchMediaKeyEvent(downEvent)
+            val result2 = audioManager?.dispatchMediaKeyEvent(upEvent)
+            Log.e(TAG, "发送媒体${label}按键: down=$result1, up=$result2")
+        } catch (e: Exception) {
+            Log.e(TAG, "发送媒体${label}按键失败: ${e.message}")
+        }
+    }
+
     private fun sendMediaPrevious() {
         try {
             Log.e(TAG, "发送媒体上一曲按键...")
